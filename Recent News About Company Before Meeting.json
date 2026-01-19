@@ -1,0 +1,369 @@
+{
+  "name": "Recent News About Company Before Meeting",
+  "nodes": [
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "apiKey",
+              "stringValue": "YOUR API KEY"
+            },
+            {
+              "name": "newsAge",
+              "type": "numberValue",
+              "numberValue": "10"
+            },
+            {
+              "name": "maxArticles",
+              "stringValue": "20"
+            },
+            {
+              "name": "emails",
+              "stringValue": "samwelnyangena90@gmail.com"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "81fe6e00-4789-4d88-8c2c-5faec7a672ff",
+      "name": "Setup",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        32,
+        384
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "companyName",
+              "stringValue": "={{ $json.summary.toLowerCase().replace('meeting with', '').replace('call with', '').trim() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e64531c4-104a-45b4-9020-cf5d0b75cfcd",
+      "name": "Extract company name",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        720,
+        176
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "content": "### Latest company news before a call\n\nThis workflow will send you a list of latest news about a company for every meeting in your calendar each day, keeping you up to date with your leads and meeting partners.\n",
+        "height": 192,
+        "width": 436,
+        "color": 4
+      },
+      "id": "9b2f0dcd-e490-40af-b614-bf863fdf215f",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -192,
+        16
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "a7faece8-9190-4e27-b7e7-92e1b82d9e8c",
+      "name": "Every morning @ 7",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        -192,
+        384
+      ],
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "bcfb06b1-d365-43a8-9802-869529baca98",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              },
+              "leftValue": "={{ $json.summary.toLowerCase() }}",
+              "rightValue": "call with"
+            },
+            {
+              "id": "4ea43ccf-d586-4985-87db-fc1e9f734351",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              },
+              "leftValue": "={{ $json.summary.toLowerCase() }}",
+              "rightValue": "meeting with"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a874b036-3718-4895-8b86-588d296e3e31",
+      "name": "Filter meetings",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        448,
+        384
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "url": "=https://newsapi.org/v2/everything?apiKey={{ $('Setup').first().json.apiKey }}&q={{ $json.companyName }}&from={{ DateTime.now().minus({ days: $('Setup').first().json.newsAge }).toFormat('yyyy-MM-dd') }}&sortBy=publishedAt&language=en&pageSize={{ $('Setup').first().json.maxArticles }}&searchIn=title",
+        "options": {}
+      },
+      "id": "c41c7ccc-ae93-4127-b058-25c4e8852156",
+      "name": "Get latest news",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        912,
+        176
+      ],
+      "typeVersion": 4.1
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "let html = `<table style=\"width: 100%\">`;\nhtml += '</table>';\n\nfor(article of $input.item.json.articles) {\n  console.log(article)\n  html += `\n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"${article.url}\">${article.title}</a>\n          <i>\n            ${article.description ? article.description : article.content}\n          </i>\n          <div style=\"margin-top: 1em\">\n            ${ article.source?.name ? '<b>Source:</b> ' + article.source?.name : '' }\n          </div>\n        </div>\n      </td>\n    </tr>\n  `\n}\nreturn { \"html\": html };"
+      },
+      "id": "c4e361c2-101b-4805-bd3c-03b47972ef68",
+      "name": "Format for email",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1120,
+        176
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Setup').first().json.emails }}",
+        "subject": "=Latest news for '{{ $('Extract company name').item.json.summary }}'",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "6fc0b590-a7da-4ef3-9b6f-15ff7d442784",
+      "name": "Send news",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        1312,
+        176
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "4bba40d9-564a-4a5a-9c85-4bed455b84a5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "G7Z7NYNGPE4fefMe",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n### Configure your workflow here\n1. `apiKey` - Your API key for [News API](https://newsapi.org)\n2. `newsAge` - How old should news be, in days\n3. `maxArticles` - Number of articles that will be sent, max 100\n4. `emails`- List of email addresses that should receive the news, separated by commas",
+        "height": 511.499984507795
+      },
+      "id": "3bd0d26b-75a8-4d47-965d-5a1b9cfacb51",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -32,
+        336
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\nThis will get all meetings that start with *Meeting with* or *Call with* but feel free to update the filter to suit your needs.",
+        "height": 275.2500697149263,
+        "width": 231.52514020446353
+      },
+      "id": "06148533-3ea4-4b54-9214-8bfc79eb2ca1",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        432,
+        368
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {},
+      "id": "84bbde41-eb00-4054-99d7-e796115538aa",
+      "name": "No meetings today",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        1312,
+        400
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "31987dfb63abf966fff773fabc86fc95b18a965d1c168010341022f53c512806@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Company_Bookings"
+        },
+        "options": {
+          "timeMin": "={{ $today }}",
+          "timeMax": "={{ $today.plus({ days: 3 }) }}",
+          "singleEvents": true
+        }
+      },
+      "id": "a58b657f-8a99-4409-916e-38f2ac8aa246",
+      "name": "Get meetings for today",
+      "type": "n8n-nodes-base.googleCalendar",
+      "position": [
+        272,
+        384
+      ],
+      "typeVersion": 1,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "SydPEYAeyToA4fFv",
+          "name": "Google Calendar account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Format for email": [
+      {
+        "json": {
+          "html": "<table style=\"width: 100%\"></table>\n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.citizen.digital/business/govt-to-spend-ksh3b-on-advisors-in-planned-sale-of-15-safaricom-stake-n375702\">Gov't to spend Ksh.3B on advisors in planned sale of 15% Safaricom stake</a>\n          <i>\n            The government is set to spend over Ksh.3 billion on transaction advisors and lawyers in the sale of its stake in Safaricom, a deal that will see the state offload at least 15 per cent of its shares.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Citizen.digital\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.standardmedia.co.ke/business/business/article/2001538367/ag-treasury-cs-mbadi-to-be-grilled-by-mps-over-safaricom-sale\">AG, Treasury CS Mbadi to be grilled by MPs over Safaricom sale</a>\n          <i>\n            The hearings by two parliamentary committees, will scrutinise the December deal that saw Vodacom Group acquire a 15 per cent stake from the Kenyan government.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Standard Digital\n          </div>\n        </div>\n      </td>\n    </tr>\n  "
+        }
+      },
+      {
+        "json": {
+          "html": "<table style=\"width: 100%\"></table>\n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://pypi.org/project/meta-package-manager/6.1.0/\">meta-package-manager 6.1.0</a>\n          <i>\n             wraps all package managers with a unifying CLI\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Pypi.org\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"http://futurism.com/future-society/meta-reality-vr-layoffs\">Meta Lays Off Thousands of VR Workers as Zuckerberg’s Vision Fails</a>\n          <i>\n            The division has lost over $77 billion since its inception in 2020.\nThe post Meta Lays Off Thousands of VR Workers as Zuckerberg’s Vision Fails appeared first on Futurism.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Futurism\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://torrentfreak.com/storm-chasers-sue-meta-for-ignoring-repeat-infringements-of-popular-accounts/\">Storm Chasers Sue Meta for Ignoring Repeat Infringements of Popular Accounts</a>\n          <i>\n            For independent creators documenting the world's most extreme weather, the real disaster isn't the storm; it's the aftermath on social media. A coalition of professional storm chasers has sued Meta for systematic copyright infringement. The complaint alleges …\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Torrentfreak.com\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://pypi.org/project/biocontext-meta/\">biocontext-meta added to PyPI</a>\n          <i>\n            The BioContext AI meta mcp enables access to all installable MCP servers in the BioContextAI registry with minimal context consumption.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Pypi.org\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://apps.shopify.com/promify-1?locale=cs\">AI meta ads automation Facebook ads Instagram ads marketing | Shopify App Store</a>\n          <i>\n            Promify runs AI-powered Meta, Facebook, and Instagram ads for your Shopify store with automated targeting, ongoing optimization, and stronger results.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Shopify.com\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.pockettactics.com/vr/batman-arkham-shadow-sequel-cancelled\">Meta VR is taking a leaf out of Joker's twisted book, and has killed a Batman Arkham sequel</a>\n          <i>\n            Batman Arkham Shadow was a critical hit for Meta Quest VR, but the company has cancelled the upcoming sequel. Not even Joker could do that.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Pockettactics.com\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://consent.yahoo.com/v2/collectConsent?sessionId=1_cc-session_23045b9e-dbe3-4e63-8252-dcaaa35465d3\">UBS Reiterates Neutral on Oklo (OKLO) After Meta Power Deal</a>\n          <i>\n            If you click 'Accept all', we and our partners, including 245 who are part of the IAB Transparency &amp; Consent Framework, will also store and / or access information on a device (in other words, us… [+1046 chars]\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Yahoo Entertainment\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.gamespot.com/videos/more-ubisoft-layoffs-meta-shuts-down-vr-studios-kurt-lucy-gotcha-covered/2300-6466653/\">More Ubisoft Layoffs + Meta Shuts Down VR Studios | Kurt & Lucy Gotcha Covered</a>\n          <i>\n            This week Kurt and Lucy gotcha covered with their thoughts on Meta shutting down 3 VR Studios, Ubisoft Layoffs at Massive Entertainment, what games to check out from the Steam Detective Fest sale, and more.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> GameSpot\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.techradar.com/tech/icymi-the-weeks-7-biggest-tech-stories-like-apple-losing-to-google-and-meta-giving-up-on-vr\">ICYMI: the week's 7 biggest tech stories like Apple losing to Google, and Meta giving up on VR</a>\n          <i>\n            The biggest tech news stories from Meta, Amazon, Apple, and more for January 17, 2026.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> TechRadar\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://siliconangle.com/2026/01/16/meta-stop-selling-quest-headsets-businesses-discontinue-multiple-vr-features/\">Meta to stop selling Quest headsets to businesses, discontinue multiple VR features</a>\n          <i>\n            Meta Platforms Inc. will stop selling its Quest virtual reality headsets to business customers and discontinue a number of software services that run on the devices. The company announced the move on Thursday. The decision is not unexpected: Earlier this week…\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> SiliconANGLE News\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.nature.com/articles/s41598-026-36291-x\">Meta-learning for few-shot open task recognition</a>\n          <i>\n            Scientific Reports - Meta-learning for few-shot open task recognition\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Nature.com\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.techradar.com/pro/microsoft-meta-and-amazon-are-paying-up-for-enterprise-access-to-wikipedia\">Microsoft, Meta, and Amazon are paying up for ‘enterprise’ access to Wikipedia</a>\n          <i>\n            Wikipedia reminds us how important it is for AI training, which is why many tech firms pay for enterprise subscriptions.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> TechRadar\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://finance.yahoo.com/news/meta-cuts-1-000-reality-191700897.html\">Meta Cuts 1,000 Reality Labs Jobs to Shift Focus to AI and Mobile</a>\n          <i>\n            Meta Platforms, Inc. (NASDAQ:META) is among the most profitable US stocks to buy. According to Bloomberg’s Kurt Wagner report, on January 14, Meta Platforms,...\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Yahoo Entertainment\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.zdnet.com/article/solos-airgo-a5-smart-glasses-review/\">I replaced my Meta Ray-Bans with smart glasses that truly lasted all day - but there's a catch</a>\n          <i>\n            The Solos AirGo A5 smart glasses sacrifice camera support and rich audio for more battery life compared to their competitors. Was it worth it?\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> ZDNet\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://247wallst.com/investing/2026/01/16/why-is-meta-platforms-priced-36-cheaper-than-its-hyperscaler-peers/\">Why Is Meta Platforms Priced 36% Cheaper Than Its Hyperscaler Peers?</a>\n          <i>\n            Meta Platforms (NASDAQ:META) has delivered outstanding performance compared its hyperscaler peers such as Apple (NASDAQ:AAPL), Amazon (NASDAQ:AMZN), Alphabet...\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> 24/7 Wall St.\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.iphoneincanada.ca/2026/01/16/meta-is-shutting-down-horizon-workrooms/\">Meta is Shutting Down Horizon Workrooms</a>\n          <i>\n            Meta is discontinuing the Horizon Workrooms app on February 16, 2026. Learn how to download your data and find the best VR alternatives for your Quest.\nThe post Meta is Shutting Down Horizon Workrooms first appeared on iPhone in Canada.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> iPhone in Canada\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://timesofindia.indiatimes.com/technology/social/meta-expands-ai-reel-translations-to-five-indian-languages-on-instagram-facebook/articleshow/126588606.cms\">Meta expands AI reel translations to five Indian languages on Instagram, Facebook</a>\n          <i>\n            Meta has enhanced Instagram and Facebook with AI-powered translations for five Indian languages: Bengali, Tamil, Telugu, Kannada, and Marathi. This update allows creators to dub and lip-sync reels, expanding their global reach. Additionally, new Indian fonts …\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> The Times of India\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.businessinsider.com/meta-closing-vr-horizon-workplace-app-reality-labs-layoffs-2026-1\">Meta is closing its VR workplace app amid Reality Labs layoffs</a>\n          <i>\n            Meta said it's shutting down Workrooms in February, deleting user data as Reality Labs faces layoffs and the company continues to shift toward AI.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Business Insider\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://gizmodo.com/oh-no-meta-just-killed-off-working-in-vr-2000711072\">Oh No, Meta Just Killed Off Working in VR</a>\n          <i>\n            The VR dream is dead, but AR glasses may still force us to work two inches from our screens.\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Gizmodo.com\n          </div>\n        </div>\n      </td>\n    </tr>\n  \n    <tr>\n      <td style=\"display: flex; background-color: #f2f4f8; font-family: sans-serif; padding: 0.3em 0.5em\">\n        <div style=\"padding: 1em\">\n          <a style=\"display: block; margin-bottom: 10px; font-size: 1.2em\" href=\"https://www.thurrott.com/a-i/331740/wikipedia-announces-new-ai-partnerships-with-amazon-meta-microsoft-and-more\">Wikipedia Announces New AI Partnerships With Amazon, Meta, Microsoft, and More</a>\n          <i>\n            Wikipedia new AI partnerships with Amazon, Meta, Microsoft, Mistral AI, and Perplexity, which will join Google and other companies already using its content to train their AI models.\nThe post Wikipedia Announces New AI Partnerships With Amazon, Meta, Microsof…\n          </i>\n          <div style=\"margin-top: 1em\">\n            <b>Source:</b> Thurrott.com\n          </div>\n        </div>\n      </td>\n    </tr>\n  "
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Setup": {
+      "main": [
+        [
+          {
+            "node": "Get meetings for today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract company name": {
+      "main": [
+        [
+          {
+            "node": "Get latest news",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every morning @ 7": {
+      "main": [
+        [
+          {
+            "node": "Setup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter meetings": {
+      "main": [
+        [
+          {
+            "node": "Extract company name",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No meetings today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get latest news": {
+      "main": [
+        [
+          {
+            "node": "Format for email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for email": {
+      "main": [
+        [
+          {
+            "node": "Send news",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get meetings for today": {
+      "main": [
+        [
+          {
+            "node": "Filter meetings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "fc8d2cc8-aed1-4faa-b650-006618d9132f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "54b5938740e1d7f3a13b0db99374baf2cf56d315063dfa30b7714d47548d4a3f"
+  },
+  "id": "uALIYnq6CsC7qCsL",
+  "tags": []
+}
